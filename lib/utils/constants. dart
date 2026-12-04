@@ -1,7 +1,4 @@
-/// Central place for backend and third-party configuration.
-/// Change the backend URL here and every screen picks it up.
 const String kApiBaseUrl = 'https://teacher-connect-backend.vercel.app';
 
-// Cloudinary (unsigned upload preset used for profile photos)
 const String kCloudinaryCloudName = 'lxxyqoqa';
 const String kCloudinaryUploadPreset = 'ml_default';
