@@ -1,1 +1,36 @@
+name: Generate Permanent Keystore
 
+on:
+  workflow_dispatch:
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Generate Keystore and Print Base64
+        run: |
+          keytool -genkeypair -v \
+            -keystore teacherconnect-release.jks \
+            -storepass teacherconnect2026 \
+            -alias teacherconnect_key \
+            -keypass teacherconnect2026 \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 36500 \
+            -dname "CN=Samuel Oino, OU=TeacherConnect, O=TeacherConnect, L=Kisii, S=Kisii, C=KE"
+          echo "=== COPY THE SINGLE LINE BELOW ==="
+          base64 -w 0 teacherconnect-release.jks
+          echo ""
+          echo "=== COPY THE SINGLE LINE ABOVE ==="
+
+      - name: Upload Backup Keystore Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: permanent-keystore-backup
+          path: teacherconnect-release.jks
