@@ -54,7 +54,8 @@ class _AddResourceScreenState extends State<AddResourceScreen> {
     'Schemes of Work',
     'Lesson Plans',
     'Exams & Marking Schemes',
-    'Setbooks & Notes',
+    'Setbooks',
+    'Notes',
     'Projects',
   ];
 
