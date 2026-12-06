@@ -6,7 +6,6 @@ import 'package:http/http.dart' as http;
 import 'package:teacherconnect/utils/constants.dart';
 import 'package:teacherconnect/widgets/payment_modal.dart';
 
-                             
 // ============================================================================
 // SUBJECT FOLDER DETAIL SCREEN (With Admin Edit, Delete & In-App PDF Preview)
 // ============================================================================
@@ -49,7 +48,7 @@ class _SubjectFolderDetailScreenState
         TextEditingController(text: resource['title'] ?? '');
     final priceController =
         TextEditingController(text: (resource['price'] ?? 50).toString());
-    String selectedCategory = resource['category'] ?? 'Setbooks & Notes';
+    String selectedCategory = resource['category'] ?? 'Notes';
 
     bool? updated = await showDialog<bool>(
       context: context,
@@ -89,7 +88,7 @@ class _SubjectFolderDetailScreenState
                     'title': titleController.text.trim(),
                     'price': double.tryParse(priceController.text) ?? 50.0,
                     'category': selectedCategory,
-                    'subject': widget.subject,
+                    'subject': resource['subject'] ?? widget.subject,
                   }),
                 );
 
