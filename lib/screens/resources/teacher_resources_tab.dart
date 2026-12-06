@@ -11,7 +11,6 @@ import 'package:teacherconnect/screens/resources/add_resource_screen.dart';
 import 'package:teacherconnect/screens/resources/generic_sub_folder_screen.dart';
 import 'package:teacherconnect/utils/constants.dart';
 
-                                                                        
 // ============================================================================
 // TEACHER RESOURCES TAB (TOP-LEVEL WIDGET)
 // ============================================================================
@@ -72,6 +71,11 @@ class _TeacherResourcesTabState extends State<TeacherResourcesTab> {
       'title': 'Subject Notes',
       'subtitle': 'Comprehensive revision notes & excerpts',
       'keyword': 'notes',
+    },
+    {
+      'title': 'Setbooks',
+      'subtitle': 'Set book study guides & analyses',
+      'keyword': 'setbook',
     },
     {
       'title': 'Projects',
