@@ -16,11 +16,16 @@ class DynamicPostListingModal extends StatefulWidget {
   final String userPhone;
   final String userId;
 
+  /// Categories this user has already posted (e.g. 'TSC Swap').
+  /// Used to stop a second listing in the same category.
+  final List<String> existingCategories;
+
   const DynamicPostListingModal({
     Key? key,
     required this.userName,
     required this.userPhone,
     required this.userId,
+    this.existingCategories = const [],
   }) : super(key: key);
 
   @override
@@ -103,6 +108,14 @@ class _DynamicPostListingModalState extends State<DynamicPostListingModal> {
     super.dispose();
   }
 
+  // Normalises 'TSC Swap', 'BOM Vacancy', 'Seeking BOM Job' (and old variants)
+  String _categoryKey(String category) {
+    final c = category.toLowerCase();
+    if (c.contains('seeking') || c.contains('seeker')) return 'seeking';
+    if (c.contains('vacancy') || c.contains('bom')) return 'vacancy';
+    return 'swap';
+  }
+
   Future<void> _handleSubmit() async {
     if (_nameController.text.trim().isEmpty ||
         _tscController.text.trim().isEmpty ||
@@ -128,6 +141,22 @@ class _DynamicPostListingModalState extends State<DynamicPostListingModal> {
       return;
     }
 
+    // One listing per person per category
+    final bool alreadyPosted = widget.existingCategories
+        .any((c) => _categoryKey(c) == _categoryKey(selectedType));
+    if (alreadyPosted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'You already have a $selectedType listing. Open "My Posts" to edit or delete it instead.',
+          ),
+          backgroundColor: Colors.orange,
+          duration: const Duration(seconds: 5),
+        ),
+      );
+      return;
+    }
+
     setState(() => isSubmitting = true);
 
     String targetCountyText = _selectedTargetCounty ?? '';
@@ -144,6 +173,7 @@ class _DynamicPostListingModalState extends State<DynamicPostListingModal> {
         Uri.parse('$kApiBaseUrl/api/listings'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
+          'userId': widget.userId,
           'type': selectedType,
           'category': selectedType,
           'listingCategory': selectedType,
@@ -180,6 +210,21 @@ class _DynamicPostListingModalState extends State<DynamicPostListingModal> {
           ),
         );
         Navigator.pop(context, true);
+      } else if (response.statusCode == 409) {
+        String message = 'You already have a listing in this category.';
+        try {
+          final decoded = jsonDecode(response.body);
+          if (decoded is Map && decoded['message'] != null) {
+            message = decoded['message'].toString();
+          }
+        } catch (_) {}
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message),
+            backgroundColor: Colors.orange,
+            duration: const Duration(seconds: 5),
+          ),
+        );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
