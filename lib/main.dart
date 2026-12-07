@@ -103,7 +103,7 @@ class MyApp extends StatelessWidget {
       ),
 
       home: isLoggedIn
-       ? (userRole == 'Administrator' 
+       ? (userRole.toLowerCase().contains('admin') 
         ? AdminDashboardScreen(
             userId: userId, // <-- Add this
             adminName: userName,
