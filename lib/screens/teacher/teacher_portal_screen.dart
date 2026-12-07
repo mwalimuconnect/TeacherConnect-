@@ -623,6 +623,15 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen> {
   }
 
   void _showPostDialog(BuildContext context) async {
+    // Categories this user has already posted (one listing per category)
+    final myCategories = [...tscSwaps, ...bomJobs, ...seekingBom]
+        .where((item) =>
+            (item.userId.isNotEmpty && item.userId == widget.userId) ||
+            (item.contactPhone.isNotEmpty &&
+                item.contactPhone == widget.userPhone))
+        .map((item) => item.category)
+        .toList();
+
     final result = await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -633,6 +642,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen> {
         userId: widget.userId,
         userName: widget.userName,
         userPhone: widget.userPhone,
+        existingCategories: myCategories,
       ),
     );
 
