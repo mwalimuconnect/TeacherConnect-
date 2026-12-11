@@ -295,7 +295,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             Text(
               value,
               style: TextStyle(
-                fontSize: 18,
+                fontSize: 22,
                 fontWeight: FontWeight.bold,
                 color: color.withOpacity(0.9),
               ),
@@ -306,10 +306,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
+  int _asInt(dynamic value) {
+    if (value is int) return value;
+    return int.tryParse('$value') ?? 0;
+  }
+
   Widget _buildActionTile({
     required IconData icon,
     required String title,
     required VoidCallback onTap,
+    int badgeCount = 0,
   }) {
     return ListTile(
       leading: Icon(icon, color: Colors.teal),
@@ -317,7 +323,29 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         title,
         style: const TextStyle(fontWeight: FontWeight.w500),
       ),
-      trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (badgeCount > 0)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.red,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                '$badgeCount',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          if (badgeCount > 0) const SizedBox(width: 8),
+          const Icon(Icons.chevron_right, color: Colors.grey),
+        ],
+      ),
       onTap: onTap,
     );
   }
@@ -357,30 +385,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8.0),
-            child: ChoiceChip(
-              avatar: const Icon(Icons.person, size: 18, color: Colors.teal),
-              label: const Text(
-                'User Mode',
-                style: TextStyle(fontSize: 12, color: Colors.teal),
-              ),
-              selected: false,
-              backgroundColor: Colors.white,
-              onSelected: (_) {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => TeacherPortalScreen(
-                      userId: widget.userId,
-                      userName: displayName,
-                      userRole: 'Administrator',
-                      userPhone: widget.adminPhone,
-                    ),
+          IconButton(
+            icon: const Icon(Icons.switch_account, color: Colors.white),
+            tooltip: 'Switch to User Mode',
+            onPressed: () {
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => TeacherPortalScreen(
+                    userId: widget.userId,
+                    userName: displayName,
+                    userRole: 'Administrator',
+                    userPhone: widget.adminPhone,
+                    userPhotoUrl: widget.adminPhotoUrl,
                   ),
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
           const SizedBox(width: 8),
           IconButton(
@@ -437,16 +458,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                               overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 4),
-                            Text(
-                              widget.adminPhone.isNotEmpty
-                                  ? 'Role: Administrator — ${widget.adminPhone}'
-                                  : 'Role: Administrator',
-                              style: const TextStyle(
+                            const Text(
+                              'Role: Administrator',
+                              style: TextStyle(
                                 fontSize: 13,
                                 color: Colors.grey,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
+                            if (widget.adminPhone.isNotEmpty)
+                              Text(
+                                widget.adminPhone,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: Colors.grey,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                           ],
                         ),
                       ),
@@ -466,7 +494,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                 ),
               ),
-                const SizedBox(height: 24),
+              const SizedBox(height: 24),
 
               // --- SYSTEM OVERVIEW ---
               Row(
@@ -527,7 +555,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   crossAxisCount: 2,
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
-                  childAspectRatio: 1.5,
+                  childAspectRatio: 1.9,
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   children: [
@@ -711,6 +739,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     _buildActionTile(
                       icon: Icons.how_to_reg,
                       title: 'Pending Approvals',
+                      badgeCount: _asInt(_stats['pendingApprovals']),
                       onTap: () {
                         Navigator.push(
                           context,
