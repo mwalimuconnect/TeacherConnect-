@@ -84,7 +84,7 @@ class MyApp extends StatelessWidget {
 
       theme: ThemeData(
 
-        primarySwatch: Colors.teal,
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF00897B)),
 
         useMaterial3: true,
 
