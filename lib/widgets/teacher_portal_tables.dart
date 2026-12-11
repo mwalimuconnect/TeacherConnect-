@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 
 import 'package:teacherconnect/models/listing_model.dart';
 
-                                                                                  
 // ============================================================================
-// 1. TEACHER PORTAL TABLES (GROUPED BY COUNTY -> SUB-COUNTY -> SUBJECT)
+// TEACHER PORTAL LISTINGS (County -> Sub-county -> listing cards)
+//
+// One shared builder now serves all three tabs. The three public methods keep
+// their old names and parameters, so teacher_portal_screen.dart is unchanged.
 // ============================================================================
+enum _ListKind { swap, vacancy, seeker }
+
 class TeacherPortalTables {
   static String _getListingDisplayName(
     ListingModel listing,
@@ -51,50 +55,41 @@ class TeacherPortalTables {
     return 'General Sub-County';
   }
 
-  // Group listings first by County, then Sub-County, then Subject
-  static Map<String, Map<String, Map<String, List<ListingModel>>>> _groupByCountySubCountyAndSubject(
+  // Group listings by County, then Sub-county. Inside each sub-county the
+  // listings are sorted by subject so similar subjects sit together.
+  static Map<String, Map<String, List<ListingModel>>> _groupByCountyAndSubCounty(
     List<ListingModel> listings,
   ) {
-    final Map<String, Map<String, Map<String, List<ListingModel>>>> countyMap = {};
+    final Map<String, Map<String, List<ListingModel>>> countyMap = {};
 
-    for (var listing in listings) {
+    for (final listing in listings) {
       final countyKey = _extractCleanCountyName(listing.currentCounty);
       final subCountyKey = _extractSubCountyName(listing);
-      final subjectKey = listing.subject.trim().isNotEmpty
-          ? listing.subject.trim()
-          : 'Subject Unspecified';
 
       countyMap.putIfAbsent(countyKey, () => {});
-      countyMap[countyKey]!.putIfAbsent(subCountyKey, () => {});
-      countyMap[countyKey]![subCountyKey]!.putIfAbsent(subjectKey, () => []);
-      countyMap[countyKey]![subCountyKey]![subjectKey]!.add(listing);
+      countyMap[countyKey]!.putIfAbsent(subCountyKey, () => []);
+      countyMap[countyKey]![subCountyKey]!.add(listing);
+    }
+
+    for (final subMap in countyMap.values) {
+      for (final list in subMap.values) {
+        list.sort((a, b) => a.subject.compareTo(b.subject));
+      }
     }
     return countyMap;
   }
 
-  // Calculate total count for a given county
-  static int _getCountyTotalCount(Map<String, Map<String, List<ListingModel>>> subCountyMap) {
+  static int _countyTotal(Map<String, List<ListingModel>> subMap) {
     int total = 0;
-    for (var subMap in subCountyMap.values) {
-      for (var list in subMap.values) {
-        total += list.length;
-      }
-    }
-    return total;
-  }
-
-  // Calculate total count for a given sub-county
-  static int _getSubCountyTotalCount(Map<String, List<ListingModel>> subjectMap) {
-    int total = 0;
-    for (var list in subjectMap.values) {
+    for (final list in subMap.values) {
       total += list.length;
     }
     return total;
   }
 
-  // ============================================================================
-  // TAB 1: TSC SWAPS TABLE
-  // ============================================================================
+  // ==========================================================================
+  // PUBLIC BUILDERS (same names and parameters as before)
+  // ==========================================================================
   static Widget buildTscSwapsTable({
     required BuildContext context,
     required List<ListingModel> listings,
@@ -102,139 +97,16 @@ class TeacherPortalTables {
     String Function(ListingModel)? getDisplayName,
     required Function(BuildContext, ListingModel) onPayPressed,
   }) {
-    if (listings.isEmpty) {
-      return const Center(child: Text("No TSC Swaps available."));
-    }
-
-    final groupedData = _groupByCountySubCountyAndSubject(listings);
-
-    return ListView(
-      padding: const EdgeInsets.all(8.0),
-      children: groupedData.entries.map((countyEntry) {
-        final county = countyEntry.key;
-        final subCountiesMap = countyEntry.value;
-        final totalCountyCount = _getCountyTotalCount(subCountiesMap);
-
-        return Card(
-          margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-          elevation: 3,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          child: ExpansionTile(
-            leading: const Icon(Icons.location_on, color: Colors.teal),
-            title: Text(
-              '$county ($totalCountyCount swap${totalCountyCount == 1 ? '' : 's'})',
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-                color: Colors.teal,
-              ),
-            ),
-            subtitle: Text('$totalCountyCount swap(s) in this county'),
-            children: subCountiesMap.entries.map((subCountyEntry) {
-              final subCounty = subCountyEntry.key;
-              final subjectsMap = subCountyEntry.value;
-              final subCountyTotal = _getSubCountyTotalCount(subjectsMap);
-
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 4.0),
-                child: Card(
-                  color: Colors.teal.shade50.withOpacity(0.3),
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    side: BorderSide(color: Colors.teal.shade100),
-                  ),
-                  child: ExpansionTile(
-                    initiallyExpanded: false,
-                    title: Text(
-                      '$subCounty ($subCountyTotal)',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
-                        color: Colors.black87,
-                      ),
-                    ),
-                    children: subjectsMap.entries.map((subjectEntry) {
-                      final subject = subjectEntry.key;
-                      final subjectListings = subjectEntry.value;
-
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-                        child: ExpansionTile(
-                          initiallyExpanded: false,
-                          title: Text(
-                            subject,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w500,
-                              fontSize: 14,
-                              color: Colors.teal.shade900,
-                            ),
-                          ),
-                          subtitle: Text('${subjectListings.length} available'),
-                          children: [
-                            SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: DataTable(
-                                headingRowColor: WidgetStateProperty.all(Colors.teal.shade50),
-                                columns: const [
-                                  DataColumn(label: Text('Teacher', style: TextStyle(fontWeight: FontWeight.bold))),
-                                  DataColumn(label: Text('Current Location', style: TextStyle(fontWeight: FontWeight.bold))),
-                                  DataColumn(label: Text('Target Location', style: TextStyle(fontWeight: FontWeight.bold))),
-                                  DataColumn(label: Text('Action', style: TextStyle(fontWeight: FontWeight.bold))),
-                                ],
-                                rows: subjectListings.map((listing) {
-                                  final unlocked = isUnlocked(listing);
-                                  return DataRow(
-                                    cells: [
-                                      DataCell(
-                                        Text(
-                                          _getListingDisplayName(listing, getDisplayName),
-                                          style: TextStyle(
-                                            fontWeight: unlocked ? FontWeight.bold : FontWeight.normal,
-                                            color: unlocked ? Colors.black87 : Colors.teal.shade800,
-                                          ),
-                                        ),
-                                      ),
-                                      DataCell(Text(listing.currentCounty)),
-                                      DataCell(Text(listing.targetCounty)),
-                                      DataCell(
-                                        ElevatedButton(
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: unlocked ? Colors.teal : Colors.orange.shade800,
-                                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius: BorderRadius.circular(20),
-                                            ),
-                                          ),
-                                          onPressed: () => onPayPressed(context, listing),
-                                          child: Text(
-                                            unlocked ? 'View Details' : 'Pay to view full details',
-                                            style: const TextStyle(color: Colors.white, fontSize: 12),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  );
-                                }).toList(),
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        );
-      }).toList(),
+    return _buildGroupedList(
+      context: context,
+      kind: _ListKind.swap,
+      listings: listings,
+      isUnlocked: isUnlocked,
+      getDisplayName: getDisplayName,
+      onPayPressed: onPayPressed,
     );
   }
 
-  // ============================================================================
-  // TAB 2: BOM VACANCIES TABLE
-  // ============================================================================
   static Widget buildBomJobsTable({
     required BuildContext context,
     required List<ListingModel> listings,
@@ -242,143 +114,16 @@ class TeacherPortalTables {
     String Function(ListingModel)? getDisplayName,
     required Function(BuildContext, ListingModel) onPayPressed,
   }) {
-    if (listings.isEmpty) {
-      return const Center(child: Text("No BOM Vacancies available."));
-    }
-
-    final groupedData = _groupByCountySubCountyAndSubject(listings);
-
-    return ListView(
-      padding: const EdgeInsets.all(8.0),
-      children: groupedData.entries.map((countyEntry) {
-        final county = countyEntry.key;
-        final subCountiesMap = countyEntry.value;
-        final totalCountyCount = _getCountyTotalCount(subCountiesMap);
-
-        return Card(
-          margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-          elevation: 3,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          child: ExpansionTile(
-            leading: const Icon(Icons.location_on, color: Colors.teal),
-            title: Text(
-              '$county ($totalCountyCount ${totalCountyCount == 1 ? 'Vacancy' : 'Vacancies'})',
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-                color: Colors.teal,
-              ),
-            ),
-            subtitle: Text('$totalCountyCount vacancy/vacancies in this county'),
-            children: subCountiesMap.entries.map((subCountyEntry) {
-              final subCounty = subCountyEntry.key;
-              final subjectsMap = subCountyEntry.value;
-              final subCountyTotal = _getSubCountyTotalCount(subjectsMap);
-
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 4.0),
-                child: Card(
-                  color: Colors.teal.shade50.withOpacity(0.3),
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    side: BorderSide(color: Colors.teal.shade100),
-                  ),
-                  child: ExpansionTile(
-                    initiallyExpanded: false,
-                    title: Text(
-                      '$subCounty ($subCountyTotal)',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
-                        color: Colors.black87,
-                      ),
-                    ),
-                    children: subjectsMap.entries.map((subjectEntry) {
-                      final subject = subjectEntry.key;
-                      final subjectListings = subjectEntry.value;
-
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-                        child: ExpansionTile(
-                          initiallyExpanded: false,
-                          title: Text(
-                            subject,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w500,
-                              fontSize: 14,
-                              color: Colors.teal.shade900,
-                            ),
-                          ),
-                          subtitle: Text('${subjectListings.length} available'),
-                          children: [
-                            SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: DataTable(
-                                headingRowColor: WidgetStateProperty.all(Colors.teal.shade50),
-                                columns: const [
-                                  DataColumn(label: Text('School / Vacancy', style: TextStyle(fontWeight: FontWeight.bold))),
-                                  DataColumn(label: Text('Location', style: TextStyle(fontWeight: FontWeight.bold))),
-                                  DataColumn(label: Text('Salary', style: TextStyle(fontWeight: FontWeight.bold))),
-                                  DataColumn(label: Text('Action', style: TextStyle(fontWeight: FontWeight.bold))),
-                                ],
-                                rows: subjectListings.map((listing) {
-                                  final unlocked = isUnlocked(listing);
-                                  final String schoolDisplay = unlocked
-                                      ? (listing.schoolName.isNotEmpty ? listing.schoolName : 'N/A')
-                                      : _getListingDisplayName(listing, getDisplayName);
-
-                                  return DataRow(
-                                    cells: [
-                                      DataCell(
-                                        Text(
-                                          schoolDisplay,
-                                          style: TextStyle(
-                                            fontWeight: unlocked ? FontWeight.bold : FontWeight.normal,
-                                            color: unlocked ? Colors.black87 : Colors.teal.shade800,
-                                          ),
-                                        ),
-                                      ),
-                                      DataCell(Text(listing.currentCounty)),
-                                      DataCell(Text(listing.salary.isNotEmpty ? listing.salary : 'N/A')),
-                                      DataCell(
-                                        ElevatedButton(
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: unlocked ? Colors.teal : Colors.orange.shade800,
-                                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius: BorderRadius.circular(20),
-                                            ),
-                                          ),
-                                          onPressed: () => onPayPressed(context, listing),
-                                          child: Text(
-                                            unlocked ? 'View Details' : 'Pay to view full details',
-                                            style: const TextStyle(color: Colors.white, fontSize: 12),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  );
-                                }).toList(),
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        );
-      }).toList(),
+    return _buildGroupedList(
+      context: context,
+      kind: _ListKind.vacancy,
+      listings: listings,
+      isUnlocked: isUnlocked,
+      getDisplayName: getDisplayName,
+      onPayPressed: onPayPressed,
     );
   }
 
-  // ============================================================================
-  // TAB 3: SEEKING BOM TABLE
-  // ============================================================================
   static Widget buildSeekingBomTable({
     required BuildContext context,
     required List<ListingModel> listings,
@@ -386,153 +131,298 @@ class TeacherPortalTables {
     String Function(ListingModel)? getDisplayName,
     required Function(BuildContext, ListingModel) onPayPressed,
   }) {
-    if (listings.isEmpty) {
-      return const Center(child: Text("No Seekers listed."));
+    return _buildGroupedList(
+      context: context,
+      kind: _ListKind.seeker,
+      listings: listings,
+      isUnlocked: isUnlocked,
+      getDisplayName: getDisplayName,
+      onPayPressed: onPayPressed,
+    );
+  }
+
+  // ==========================================================================
+  // SHARED LIST BUILDER
+  // ==========================================================================
+  static Widget _buildGroupedList({
+    required BuildContext context,
+    required _ListKind kind,
+    required List<ListingModel> listings,
+    required bool Function(ListingModel) isUnlocked,
+    String Function(ListingModel)? getDisplayName,
+    required Function(BuildContext, ListingModel) onPayPressed,
+  }) {
+    String emptyMessage = '';
+    String singular = '';
+    String plural = '';
+    switch (kind) {
+      case _ListKind.swap:
+        emptyMessage = 'No TSC Swaps available.';
+        singular = 'swap';
+        plural = 'swaps';
+        break;
+      case _ListKind.vacancy:
+        emptyMessage = 'No BOM Vacancies available.';
+        singular = 'vacancy';
+        plural = 'vacancies';
+        break;
+      case _ListKind.seeker:
+        emptyMessage = 'No Seekers listed.';
+        singular = 'seeker';
+        plural = 'seekers';
+        break;
     }
 
-    final groupedData = _groupByCountySubCountyAndSubject(listings);
+    // A scrollable empty state keeps pull-to-refresh working
+    if (listings.isEmpty) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          const SizedBox(height: 120),
+          Icon(Icons.inbox_outlined, size: 56, color: Colors.grey.shade400),
+          const SizedBox(height: 12),
+          Text(
+            emptyMessage,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 16, color: Colors.grey.shade600),
+          ),
+        ],
+      );
+    }
+
+    final groupedData = _groupByCountyAndSubCounty(listings);
 
     return ListView(
-      padding: const EdgeInsets.all(8.0),
+      physics: const AlwaysScrollableScrollPhysics(),
+      // Extra bottom space so the floating "+" button never hides the last card
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 88),
       children: groupedData.entries.map((countyEntry) {
-        final county = countyEntry.key;
-        final subCountiesMap = countyEntry.value;
-        final totalCountyCount = _getCountyTotalCount(subCountiesMap);
+        final String county = countyEntry.key;
+        final Map<String, List<ListingModel>> subCounties = countyEntry.value;
+        final int total = _countyTotal(subCounties);
+        final bool showSubHeaders = subCounties.length > 1 ||
+            !subCounties.containsKey('General Sub-County');
 
         return Card(
-          margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-          elevation: 3,
+          margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+          elevation: 2,
+          clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          child: ExpansionTile(
-            leading: const Icon(Icons.location_on, color: Colors.teal),
-            title: Text(
-              '$county ($totalCountyCount seeker${totalCountyCount == 1 ? '' : 's'})',
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-                color: Colors.teal,
+          child: Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              leading: const Icon(Icons.location_on, color: Colors.teal),
+              title: Text(
+                county,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                  color: Colors.teal,
+                ),
               ),
-            ),
-            subtitle: Text('$totalCountyCount seeker(s) in this county'),
-            children: subCountiesMap.entries.map((subCountyEntry) {
-              final subCounty = subCountyEntry.key;
-              final subjectsMap = subCountyEntry.value;
-              final subCountyTotal = _getSubCountyTotalCount(subjectsMap);
-
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 4.0),
-                child: Card(
-                  color: Colors.teal.shade50.withOpacity(0.3),
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    side: BorderSide(color: Colors.teal.shade100),
-                  ),
-                  child: ExpansionTile(
-                    initiallyExpanded: false,
-                    title: Text(
-                      '$subCounty ($subCountyTotal)',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
-                        color: Colors.black87,
+              subtitle: Text('$total ${total == 1 ? singular : plural}'),
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
+              childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              children: [
+                for (final subEntry in subCounties.entries) ...[
+                  if (showSubHeaders)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8, bottom: 6),
+                      child: Text(
+                        '${subEntry.key} · ${subEntry.value.length}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                          color: Colors.black54,
+                        ),
                       ),
                     ),
-                    children: subjectsMap.entries.map((subjectEntry) {
-                      final subject = subjectEntry.key;
-                      final subjectListings = subjectEntry.value;
-
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-                        child: ExpansionTile(
-                          initiallyExpanded: false,
-                          title: Text(
-                            subject,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w500,
-                              fontSize: 14,
-                              color: Colors.teal.shade900,
-                            ),
-                          ),
-                          subtitle: Text('${subjectListings.length} available'),
-                          children: [
-                            SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: DataTable(
-                                headingRowColor: WidgetStateProperty.all(Colors.teal.shade50),
-                                columns: const [
-                                  DataColumn(label: Text('Teacher', style: TextStyle(fontWeight: FontWeight.bold))),
-                                  DataColumn(label: Text('Location', style: TextStyle(fontWeight: FontWeight.bold))),
-                                  DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.bold))),
-                                  DataColumn(label: Text('Action', style: TextStyle(fontWeight: FontWeight.bold))),
-                                ],
-                                rows: subjectListings.map((listing) {
-                                  final unlocked = isUnlocked(listing);
-                                  return DataRow(
-                                    cells: [
-                                      DataCell(
-                                        Text(
-                                          _getListingDisplayName(listing, getDisplayName),
-                                          style: TextStyle(
-                                            fontWeight: unlocked ? FontWeight.bold : FontWeight.normal,
-                                            color: unlocked ? Colors.black87 : Colors.teal.shade800,
-                                          ),
-                                        ),
-                                      ),
-                                      DataCell(Text(listing.currentCounty)),
-                                      DataCell(
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                          decoration: BoxDecoration(
-                                            color: listing.isTscCompliant
-                                                ? Colors.green.shade100
-                                                : Colors.orange.shade100,
-                                            borderRadius: BorderRadius.circular(8),
-                                          ),
-                                          child: Text(
-                                            listing.isTscCompliant ? 'TSC compliant' : 'Not TSC compliant',
-                                            style: TextStyle(
-                                              color: listing.isTscCompliant
-                                                  ? Colors.green.shade900
-                                                  : Colors.orange.shade900,
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 12,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      DataCell(
-                                        ElevatedButton(
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: unlocked ? Colors.teal : Colors.orange.shade800,
-                                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius: BorderRadius.circular(20),
-                                            ),
-                                          ),
-                                          onPressed: () => onPayPressed(context, listing),
-                                          child: Text(
-                                            unlocked ? 'View Details' : 'Pay to view full details',
-                                            style: const TextStyle(color: Colors.white, fontSize: 12),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  );
-                                }).toList(),
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-              );
-            }).toList(),
+                  for (final listing in subEntry.value)
+                    _buildListingCard(
+                      context: context,
+                      kind: kind,
+                      listing: listing,
+                      unlocked: isUnlocked(listing),
+                      getDisplayName: getDisplayName,
+                      onPayPressed: onPayPressed,
+                    ),
+                ],
+              ],
+            ),
           ),
         );
       }).toList(),
+    );
+  }
+
+  // ==========================================================================
+  // ONE LISTING CARD
+  // ==========================================================================
+  static Widget _buildListingCard({
+    required BuildContext context,
+    required _ListKind kind,
+    required ListingModel listing,
+    required bool unlocked,
+    String Function(ListingModel)? getDisplayName,
+    required Function(BuildContext, ListingModel) onPayPressed,
+  }) {
+    // Vacancies show the school name once unlocked
+    final String title = (kind == _ListKind.vacancy && unlocked)
+        ? (listing.schoolName.isNotEmpty ? listing.schoolName : 'N/A')
+        : _getListingDisplayName(listing, getDisplayName);
+
+    final String rawSubject = listing.subject.trim();
+    final String subject =
+        (rawSubject.isEmpty || rawSubject.toUpperCase() == 'N/A')
+            ? 'Subject not specified'
+            : rawSubject;
+
+    final List<Widget> details = [];
+    switch (kind) {
+      case _ListKind.swap:
+        details.add(_infoRow(Icons.place_outlined, 'From',
+            listing.currentCounty.isNotEmpty ? listing.currentCounty : 'Not specified'));
+        details.add(const SizedBox(height: 6));
+        details.add(_infoRow(Icons.flag_outlined, 'To',
+            listing.targetCounty.isNotEmpty ? listing.targetCounty : 'Not specified'));
+        break;
+      case _ListKind.vacancy:
+        details.add(_infoRow(Icons.place_outlined, 'Location',
+            listing.currentCounty.isNotEmpty ? listing.currentCounty : 'Not specified'));
+        details.add(const SizedBox(height: 6));
+        details.add(_infoRow(Icons.payments_outlined, 'Salary',
+            listing.salary.isNotEmpty ? listing.salary : 'N/A'));
+        break;
+      case _ListKind.seeker:
+        details.add(_infoRow(Icons.place_outlined, 'Location',
+            listing.currentCounty.isNotEmpty ? listing.currentCounty : 'Not specified'));
+        break;
+    }
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: Colors.teal.shade100),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: unlocked ? Colors.black87 : Colors.teal.shade800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  unlocked ? Icons.lock_open : Icons.lock_outline,
+                  size: 18,
+                  color: unlocked ? Colors.teal : Colors.orange.shade800,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                _chip(subject, Colors.teal.shade50, Colors.teal.shade900),
+                if (kind == _ListKind.seeker)
+                  _chip(
+                    listing.isTscCompliant ? 'TSC compliant' : 'Not TSC compliant',
+                    listing.isTscCompliant
+                        ? Colors.green.shade100
+                        : Colors.orange.shade100,
+                    listing.isTscCompliant
+                        ? Colors.green.shade900
+                        : Colors.orange.shade900,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ...details,
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: unlocked ? Colors.teal : Colors.orange.shade800,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+                onPressed: () => onPayPressed(context, listing),
+                child: Text(
+                  unlocked ? 'View Details' : 'Pay to view full details',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static Widget _chip(String text, Color background, Color foreground) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: foreground,
+          fontWeight: FontWeight.w600,
+          fontSize: 12,
+        ),
+      ),
+    );
+  }
+
+  static Widget _infoRow(IconData icon, String label, String value) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: Colors.grey.shade600),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: '$label: ',
+                  style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
+                ),
+                TextSpan(
+                  text: value,
+                  style: const TextStyle(
+                    color: Colors.black87,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
