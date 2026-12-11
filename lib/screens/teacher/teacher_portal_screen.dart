@@ -774,11 +774,6 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen> {
           title: const Text('Teacher Portal'),
           backgroundColor: Colors.teal,
           actions: [
-            IconButton(
-              icon: const Icon(Icons.assignment_ind),
-              tooltip: 'My Posts',
-              onPressed: () => _showMyListingsBottomSheet(context),
-            ),
             GestureDetector(
               onTap: () {
                 Navigator.push(
@@ -802,38 +797,17 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen> {
                 ),
               ),
             ),
-            if (isAdmin)
-              IconButton(
-                icon: const Icon(Icons.admin_panel_settings),
-                tooltip: 'Admin Dashboard',
-                onPressed: () {
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => AdminDashboardScreen(
-                        userId: widget.userId,
-                        adminName: widget.userName,
-                        adminPhone: widget.userPhone,
-                        adminPhotoUrl: widget.userPhotoUrl,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            IconButton(
-              icon: const Icon(Icons.logout),
-              tooltip: 'Logout',
-              onPressed: _handleLogout,
-            ),
           ],
           bottom: const TabBar(
             indicatorColor: Colors.white,
+            labelColor: Colors.white,
+            unselectedLabelColor: Colors.white70,
             isScrollable: true,
             tabs: [
               Tab(text: 'TSC Swaps'),
               Tab(text: 'BOM Jobs'),
               Tab(text: 'Seeking BOM'),
-              Tab(text: 'Teacher Resources'),
+              Tab(text: 'Resources'),
             ],
           ),
         ),
@@ -887,6 +861,33 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen> {
                   );
                 },
               ),
+              ListTile(
+                leading: const Icon(Icons.assignment_ind, color: Color(0xFF00897B)),
+                title: const Text('My Posts'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _showMyListingsBottomSheet(context);
+                },
+              ),
+              if (isAdmin)
+                ListTile(
+                  leading: const Icon(Icons.admin_panel_settings, color: Color(0xFF00897B)),
+                  title: const Text('Admin Dashboard'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => AdminDashboardScreen(
+                          userId: widget.userId,
+                          adminName: widget.userName,
+                          adminPhone: widget.userPhone,
+                          adminPhotoUrl: widget.userPhotoUrl,
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ListTile(
                 leading: const Icon(Icons.help_outline, color: Color(0xFF00897B)),
                 title: const Text('Help & Support'),
