@@ -306,16 +306,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  int _asInt(dynamic value) {
-    if (value is int) return value;
-    return int.tryParse('$value') ?? 0;
-  }
-
   Widget _buildActionTile({
     required IconData icon,
     required String title,
     required VoidCallback onTap,
-    int badgeCount = 0,
   }) {
     return ListTile(
       leading: Icon(icon, color: Colors.teal),
@@ -323,31 +317,34 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         title,
         style: const TextStyle(fontWeight: FontWeight.w500),
       ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (badgeCount > 0)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.red,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                '$badgeCount',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          if (badgeCount > 0) const SizedBox(width: 8),
-          const Icon(Icons.chevron_right, color: Colors.grey),
-        ],
-      ),
+      trailing: const Icon(Icons.chevron_right, color: Colors.grey),
       onTap: onTap,
     );
+  }
+
+  Widget _buildSectionHeading(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 18, bottom: 8, left: 4),
+      child: Text(
+        text.toUpperCase(),
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.8,
+          color: Colors.teal.shade800,
+        ),
+      ),
+    );
+  }
+
+  // Opens the listings manager, optionally filtered to one category
+  void _openListings([String? categoryType]) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ManageListingsScreen(categoryType: categoryType),
+      ),
+    ).then((_) => _fetchDashboardStats());
   }
 
   @override
@@ -494,7 +491,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
+                const SizedBox(height: 24),
 
               // --- SYSTEM OVERVIEW ---
               Row(
@@ -513,6 +510,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     tooltip: 'Refresh Stats',
                   ),
                 ],
+              ),
+              const Text(
+                'Tap a card to open it',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
               ),
               const SizedBox(height: 8),
 
@@ -641,7 +642,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
               const SizedBox(height: 24),
 
-              // --- ADMIN ACTIONS ---
+              // --- ADMIN ACTIONS (grouped) ---
               const Text(
                 'Admin Actions',
                 style: TextStyle(
@@ -649,8 +650,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 12),
 
+              // Listings
+              _buildSectionHeading('Listings'),
               Card(
                 elevation: 2,
                 shape: RoundedRectangleBorder(
@@ -659,12 +661,51 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 child: Column(
                   children: [
                     _buildActionTile(
-                      icon: Icons.campaign,
-                      title: 'Post Broadcast Announcement',
-                      onTap: () => _showPostAnnouncementDialog(context),
+                      icon: Icons.dashboard,
+                      title: 'Manage All Listings',
+                      onTap: () => _openListings(),
                     ),
                     const Divider(height: 1),
-                    // Manage Identity Rights Action Tile (WITHOUT const)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            ActionChip(
+                              avatar: const Icon(Icons.swap_horiz, size: 18, color: Colors.teal),
+                              label: const Text('TSC Swaps'),
+                              onPressed: () => _openListings('TSC Swap'),
+                            ),
+                            ActionChip(
+                              avatar: const Icon(Icons.work, size: 18, color: Colors.teal),
+                              label: const Text('BOM Vacancies'),
+                              onPressed: () => _openListings('BOM Vacancy'),
+                            ),
+                            ActionChip(
+                              avatar: const Icon(Icons.person_search, size: 18, color: Colors.teal),
+                              label: const Text('Job Seekers'),
+                              onPressed: () => _openListings('Seeking BOM Job'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Members
+              _buildSectionHeading('Members'),
+              Card(
+                elevation: 2,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  children: [
                     _buildActionTile(
                       icon: Icons.security,
                       title: 'Manage Member Identity Rights',
@@ -677,100 +718,28 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         ).then((_) => _fetchDashboardStats());
                       },
                     ),
-                    const Divider(height: 1),
+                  ],
+                ),
+              ),
+
+              // Messages
+              _buildSectionHeading('Messages'),
+              Card(
+                elevation: 2,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  children: [
                     _buildActionTile(
-                      icon: Icons.dashboard,
-                      title: 'Manage All Listings',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const ManageListingsScreen(),
-                          ),
-                        ).then((_) => _fetchDashboardStats());
-                      },
-                    ),
-                    const Divider(height: 1),
-                    _buildActionTile(
-                      icon: Icons.swap_horiz,
-                      title: 'TSC Swaps',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const ManageListingsScreen(
-                              categoryType: 'TSC Swap',
-                            ),
-                          ),
-                        ).then((_) => _fetchDashboardStats());
-                      },
-                    ),
-                    const Divider(height: 1),
-                    _buildActionTile(
-                      icon: Icons.work,
-                      title: 'BOM Vacancies',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const ManageListingsScreen(
-                              categoryType: 'BOM Vacancy',
-                            ),
-                          ),
-                        ).then((_) => _fetchDashboardStats());
-                      },
-                    ),
-                    const Divider(height: 1),
-                    _buildActionTile(
-                      icon: Icons.person_search,
-                      title: 'BOM Job Seekers',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const ManageListingsScreen(
-                              categoryType: 'Seeking BOM Job',
-                            ),
-                          ),
-                        ).then((_) => _fetchDashboardStats());
-                      },
-                    ),
-                    const Divider(height: 1),
-                    _buildActionTile(
-                      icon: Icons.how_to_reg,
-                      title: 'Pending Approvals',
-                      badgeCount: _asInt(_stats['pendingApprovals']),
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const PendingApprovalsScreen(),
-                          ),
-                        ).then((_) => _fetchDashboardStats());
-                      },
-                    ),
-                    const Divider(height: 1),
-                    _buildActionTile(
-                      icon: Icons.support_agent,
-                      title: 'Member Support Tickets',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => Scaffold(
-                              appBar: AppBar(
-                                title: const Text('Support Tickets'),
-                                backgroundColor: Colors.teal,
-                              ),
-                              body: const AdminSupportTicketsTab(),
-                            ),
-                          ),
-                        ).then((_) => _fetchDashboardStats());
-                      },
+                      icon: Icons.campaign,
+                      title: 'Post Broadcast Announcement',
+                      onTap: () => _showPostAnnouncementDialog(context),
                     ),
                   ],
                 ),
               ),
+              const SizedBox(height: 16),
             ],
           ),
         ),
