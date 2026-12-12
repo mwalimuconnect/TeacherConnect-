@@ -12,6 +12,7 @@ import 'package:teacherconnect/screens/admin/pending_approvals_screen.dart';
 import 'package:teacherconnect/screens/admin/total_members_screen.dart';
 import 'package:teacherconnect/screens/auth/auth_screen.dart';
 import 'package:teacherconnect/screens/profile/profile_screen.dart';
+import 'package:teacherconnect/screens/resources/teacher_resources_tab.dart';
 import 'package:teacherconnect/screens/teacher/teacher_portal_screen.dart';
 import 'package:teacherconnect/services/app_update_service.dart';
 import 'package:teacherconnect/utils/constants.dart';
@@ -48,6 +49,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     'paymentsReceived': 0,
     'totalMembers': 0,
     'totalSupportTickets': 0,
+    'totalResources': 0,
   };
 
   @override
@@ -90,6 +92,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             _stats['totalSupportTickets'] = data['totalSupportTickets'] ?? 0;
           });
         }
+        _fetchResourceCount();
       } else {
         if (mounted) {
           setState(() {
@@ -108,6 +111,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       if (mounted) {
         setState(() => _isLoading = false);
       }
+    }
+  }
+
+  // Counts shared teacher resources (uses the same endpoint as the Resources tab)
+  Future<void> _fetchResourceCount() async {
+    try {
+      final response = await http
+          .get(Uri.parse('$kApiBaseUrl/api/resources'))
+          .timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200) return;
+
+      final data = jsonDecode(response.body);
+      final List<dynamic> items =
+          data is List ? data : ((data['resources'] as List<dynamic>?) ?? []);
+
+      if (mounted) {
+        setState(() => _stats['totalResources'] = items.length);
+      }
+    } catch (e) {
+      debugPrint('Error fetching resource count: $e');
     }
   }
 
@@ -400,7 +423,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               );
             },
           ),
-          const SizedBox(width: 8),
+           const SizedBox(width: 8),
           IconButton(
             icon: const Icon(Icons.logout, color: Colors.white),
             tooltip: 'Log Out',
@@ -638,6 +661,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         ).then((_) => _fetchDashboardStats());
                       },
                     ),
+                    _buildStatCard(
+                      title: 'Resources',
+                      value: '${_stats['totalResources']}',
+                      icon: Icons.folder_copy,
+                      color: Colors.indigo,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => TeacherResourcesTab(
+                              userRole: 'Administrator',
+                              userData: {'userId': widget.userId},
+                            ),
+                          ),
+                        ).then((_) => _fetchDashboardStats());
+                      },
+                    ),
                   ],
                 ),
               const SizedBox(height: 24),
@@ -652,7 +692,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
 
               // Listings
-              _buildSectionHeading('Listings'),
+              _buildSectionHeading('Listings & Members'),
               Card(
                 elevation: 2,
                 shape: RoundedRectangleBorder(
@@ -689,34 +729,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                               label: const Text('Job Seekers'),
                               onPressed: () => _openListings('Seeking BOM Job'),
                             ),
+                            ActionChip(
+                              avatar: const Icon(Icons.security, size: 18, color: Colors.teal),
+                              label: const Text('Identity Rights'),
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => AdminMemberIdentityManagementScreen(),
+                                  ),
+                                ).then((_) => _fetchDashboardStats());
+                              },
+                            ),
                           ],
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Members
-              _buildSectionHeading('Members'),
-              Card(
-                elevation: 2,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  children: [
-                    _buildActionTile(
-                      icon: Icons.security,
-                      title: 'Manage Member Identity Rights',
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => AdminMemberIdentityManagementScreen(),
-                          ),
-                        ).then((_) => _fetchDashboardStats());
-                      },
                     ),
                   ],
                 ),
