@@ -20,12 +20,17 @@ class DynamicPostListingModal extends StatefulWidget {
   /// Used to stop a second listing in the same category.
   final List<String> existingCategories;
 
+  /// True when an admin is posting on behalf of a registered member.
+  /// The member's phone number is then required and used to find their account.
+  final bool forMember;
+
   const DynamicPostListingModal({
     Key? key,
     required this.userName,
     required this.userPhone,
     required this.userId,
     this.existingCategories = const [],
+    this.forMember = false,
   }) : super(key: key);
 
   @override
@@ -56,10 +61,12 @@ class _DynamicPostListingModalState extends State<DynamicPostListingModal> {
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.userName);
+    _nameController = TextEditingController(
+        text: widget.forMember ? '' : widget.userName);
     _schoolController = TextEditingController();
     _tscController = TextEditingController();
-    _phoneController = TextEditingController(text: widget.userPhone);
+    _phoneController = TextEditingController(
+        text: widget.forMember ? '' : widget.userPhone);
     _salaryController = TextEditingController();
     _fetchDynamicSubjects();
   }
@@ -142,7 +149,8 @@ class _DynamicPostListingModalState extends State<DynamicPostListingModal> {
     }
 
     // One listing per person per category
-    final bool alreadyPosted = widget.existingCategories
+    // Admin posts are checked by the server against the member's account
+    final bool alreadyPosted = !widget.forMember && widget.existingCategories
         .any((c) => _categoryKey(c) == _categoryKey(selectedType));
     if (alreadyPosted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -174,6 +182,8 @@ class _DynamicPostListingModalState extends State<DynamicPostListingModal> {
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
           'userId': widget.userId,
+          'forMember': widget.forMember,
+          'memberPhone': widget.forMember ? effectivePhone : null,
           'type': selectedType,
           'category': selectedType,
           'listingCategory': selectedType,
@@ -260,8 +270,8 @@ class _DynamicPostListingModalState extends State<DynamicPostListingModal> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Post New Listing (Free)',
+            Text(
+              widget.forMember ? 'Post for a Member' : 'Post New Listing (Free)',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
@@ -303,8 +313,10 @@ class _DynamicPostListingModalState extends State<DynamicPostListingModal> {
             TextField(
               controller: _phoneController,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(
-                labelText: 'Phone Number',
+              decoration: InputDecoration(
+                labelText: widget.forMember
+                    ? 'Member phone (must be registered)'
+                    : 'Phone Number',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.phone),
               ),
