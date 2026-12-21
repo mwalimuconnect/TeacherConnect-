@@ -16,6 +16,7 @@ import 'package:teacherconnect/screens/resources/teacher_resources_tab.dart';
 import 'package:teacherconnect/screens/teacher/teacher_portal_screen.dart';
 import 'package:teacherconnect/services/app_update_service.dart';
 import 'package:teacherconnect/utils/constants.dart';
+import 'package:teacherconnect/widgets/dynamic_post_listing_modal.dart';
 
                                                                                                                                                                                                                                                                                                                                                                                                                                     
 // ==========================================
@@ -132,6 +133,25 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     } catch (e) {
       debugPrint('Error fetching resource count: $e');
     }
+  }
+
+  // Admin posts a listing for a registered member (matched by phone number)
+  void _showAdminPostForMember() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => DynamicPostListingModal(
+        userId: widget.userId,
+        userName: '',
+        userPhone: '',
+        forMember: true,
+      ),
+    ).then((posted) {
+      if (posted == true) _fetchDashboardStats();
+    });
   }
 
   void _showPostAnnouncementDialog(BuildContext context) {
@@ -328,7 +348,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
     );
   }
-
   Widget _buildActionTile({
     required IconData icon,
     required String title,
@@ -423,7 +442,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               );
             },
           ),
-           const SizedBox(width: 8),
+          const SizedBox(width: 8),
           IconButton(
             icon: const Icon(Icons.logout, color: Colors.white),
             tooltip: 'Log Out',
@@ -728,6 +747,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                               avatar: const Icon(Icons.person_search, size: 18, color: Colors.teal),
                               label: const Text('Job Seekers'),
                               onPressed: () => _openListings('Seeking BOM Job'),
+                            ),
+                            ActionChip(
+                              avatar: const Icon(Icons.person_add_alt_1, size: 18, color: Colors.teal),
+                              label: const Text('Post for Member'),
+                              onPressed: _showAdminPostForMember,
                             ),
                             ActionChip(
                               avatar: const Icon(Icons.security, size: 18, color: Colors.teal),
