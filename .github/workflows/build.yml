@@ -25,15 +25,26 @@ jobs:
           flutter-version: '3.24.3'
           channel: 'stable'
 
-      - name: Create Signing Keystore & Properties
+      # Restores the ONE permanent signing key from GitHub Secrets.
+      # Nothing is generated here, so every build is signed with the same key.
+      - name: Restore Signing Key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          keytool -genkeypair -v -keystore android/app/auto_keystore.jks -storepass password123 -alias auto_key -keypass password123 -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Developer, OU=Dev, O=Dev, L=City, S=State, C=US"
-          cat <<EOF > android/key.properties
-          storePassword=password123
-          keyPassword=password123
-          keyAlias=auto_key
-          storeFile=auto_keystore.jks
-          EOF
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "One or more signing secrets are missing. Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/upload-keystore.jks
+          {
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyPassword=$KEY_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "storeFile=upload-keystore.jks"
+          } > android/key.properties
 
       - name: Install Dependencies
         run: flutter pub get
@@ -50,7 +61,7 @@ jobs:
 
       - name: Locate and Prepare APK
         run: |
-          mkdir -p build/app/outputs/flutter-apk/
+          mkdir -p build/app/outputs/flutter-apk
           find android/app/build/outputs/apk/release/ -name "*.apk" -exec cp {} build/app/outputs/flutter-apk/app-release.apk \;
 
       - name: Create GitHub Release & Upload APK
@@ -60,4 +71,5 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: TeacherConnect v1.0.${{ github.run_number }}
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          
