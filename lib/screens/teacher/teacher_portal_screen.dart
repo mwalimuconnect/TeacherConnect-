@@ -15,7 +15,6 @@ import 'package:teacherconnect/utils/constants.dart';
 import 'package:teacherconnect/widgets/dynamic_post_listing_modal.dart';
 import 'package:teacherconnect/widgets/teacher_portal_tables.dart';
 
-                                                                                                                                                                                     
 // =========================================================
 // TEACHER PORTAL MAIN SCREEN (Streamlined Header + Ownership Check)
 // =========================================================
@@ -61,10 +60,21 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen> {
     super.initState();
     _fetchListings();
     _fetchActiveAnnouncement();
-    
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       checkForAppUpdate(context);
     });
+  }
+
+  // Headers for requests to the server. The login token tells the server
+  // who is making the request, so it can refuse changes to other people's listings.
+  Future<Map<String, String>> _authHeaders({bool json = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final String token = prefs.getString('authToken') ?? '';
+    return {
+      if (json) 'Content-Type': 'application/json',
+      if (token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
   }
 
   Future<void> _fetchListings() async {
@@ -138,7 +148,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen> {
       ...tscSwaps,
       ...bomJobs,
       ...seekingBom,
-    ].where((item) => 
+    ].where((item) =>
       (item.contactPhone.isNotEmpty && item.contactPhone == widget.userPhone) ||
       (item.teacherName.isNotEmpty && item.teacherName.toLowerCase().trim() == widget.userName.toLowerCase().trim()) ||
       (item.userId != null && item.userId == widget.userId)
@@ -189,7 +199,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen> {
                             margin: const EdgeInsets.symmetric(vertical: 6),
                             child: ListTile(
                               title: Text(
-                                post.category, 
+                                post.category,
                                 style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF009688))
                               ),
                               subtitle: Text(
@@ -235,12 +245,20 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen> {
                                         try {
                                           final res = await http.delete(
                                             Uri.parse('$_baseUrl/api/listings/${post.id}?userId=${widget.userId}&isAdmin=$isAdmin'),
+                                            headers: await _authHeaders(),
                                           );
                                           if (res.statusCode == 200 || res.statusCode == 204) {
                                             Navigator.pop(ctx);
                                             _fetchListings();
                                             ScaffoldMessenger.of(context).showSnackBar(
                                               const SnackBar(content: Text('Listing deleted successfully.')),
+                                            );
+                                          } else {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                content: Text('Failed to delete: ${res.body}'),
+                                                backgroundColor: Colors.red,
+                                              ),
                                             );
                                           }
                                         } catch (e) {
@@ -324,7 +342,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen> {
                       try {
                         final response = await http.put(
                           Uri.parse('$_baseUrl/api/listings/${post.id}?userId=${widget.userId}&isAdmin=$isAdmin'),
-                          headers: {'Content-Type': 'application/json'},
+                          headers: await _authHeaders(json: true),
                           body: jsonEncode({
                             'teacherName': nameController.text.trim(),
                             'tscNumber': tscController.text.trim(),
@@ -381,7 +399,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen> {
     }
   }
 
-  // 🔑 Updated: Automatically unlocks if user is admin, paid, OR the original owner of the listing
+  // Automatically unlocks if user is admin, paid, OR the original owner of the listing
   bool isListingUnlocked(ListingModel listing) {
     final bool isOwner = widget.userId.isNotEmpty && (
       (listing.userId != null && listing.userId == widget.userId) ||
@@ -465,7 +483,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              Text(
+                Text(
                 'TSC Number: ${listing.tscNumber ?? "N/A"}',
                 style: const TextStyle(fontSize: 16),
               ),
@@ -679,6 +697,8 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen> {
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('isLoggedIn', false);
+    // Remove the login token so no one else on this phone can act as this account
+    await prefs.remove('authToken');
 
     if (!mounted) return;
 
@@ -687,6 +707,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen> {
       MaterialPageRoute(builder: (_) => const AuthScreen()),
     );
   }
+
   Widget _buildTabBody(Widget tableWidget) {
     if (isLoading) {
       return const Center(child: CircularProgressIndicator());
@@ -957,7 +978,7 @@ class _TeacherPortalScreenState extends State<TeacherPortalScreen> {
               ),
             ),
           ],
-        ),         
+        ),
         floatingActionButton: FloatingActionButton(
           onPressed: () => _showPostDialog(context),
           backgroundColor: Colors.teal,
