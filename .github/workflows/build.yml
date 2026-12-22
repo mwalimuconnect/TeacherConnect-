@@ -38,7 +38,8 @@ jobs:
             echo "One or more signing secrets are missing. Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD."
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | base64 -d > android/upload-keystore.jks
+          # Gradle resolves storeFile relative to android/app, so the keystore must go there
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
           {
             echo "storePassword=$KEYSTORE_PASSWORD"
             echo "keyPassword=$KEY_PASSWORD"
