@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:teacherconnect/utils/constants.dart';
 import 'package:teacherconnect/utils/kenya_data.dart';
@@ -177,9 +178,16 @@ class _DynamicPostListingModalState extends State<DynamicPostListingModal> {
         : widget.userPhone;
 
     try {
+      // Login token proves to the server who is posting (needed for admin posts)
+      final prefs = await SharedPreferences.getInstance();
+      final String authToken = prefs.getString('authToken') ?? '';
+
       final response = await http.post(
         Uri.parse('$kApiBaseUrl/api/listings'),
-        headers: {'Content-Type': 'application/json'},
+        headers: {
+          'Content-Type': 'application/json',
+          if (authToken.isNotEmpty) 'Authorization': 'Bearer $authToken',
+        },
         body: jsonEncode({
           'userId': widget.userId,
           'forMember': widget.forMember,
