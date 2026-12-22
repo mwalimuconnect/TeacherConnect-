@@ -164,6 +164,8 @@ class _AuthScreenState extends State<AuthScreen> {
         final String userName = userMap['fullName'] ?? 'Teacher';
         final String userPhone = userMap['phone'] ?? userMap['phoneNumber'] ?? _phoneController.text.trim();
         final String profilePhotoUrl = userMap['profilePhotoUrl'] ?? userMap['profilePhoto'] ?? '';
+        // Login token: the server uses it to know who is making each request
+        final String authToken = (data['token'] ?? '').toString();
 
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('userId', userId);
@@ -171,6 +173,7 @@ class _AuthScreenState extends State<AuthScreen> {
         await prefs.setString('savedName', userName);
         await prefs.setString('savedRole', userRole);
         await prefs.setString('savedPhotoUrl', profilePhotoUrl);
+        await prefs.setString('authToken', authToken);
         await prefs.setBool('isLoggedIn', true);
 
         ScaffoldMessenger.of(context).showSnackBar(
